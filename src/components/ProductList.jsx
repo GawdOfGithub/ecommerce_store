@@ -1,16 +1,30 @@
-import React, { useState } from 'react'; // 1. Import useState
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { addItem } from '../features/cart/cartSlice';
 import { useGetAllProductsQuery } from '../features/api/productsApi';
+import { showToast } from '../features/ui/uiSlice';
 
 const ProductList = () => {
   const dispatch = useDispatch();
   const { data: products, isLoading, error } = useGetAllProductsQuery();
   
-  // 2. Local State for Filtering
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
+
+  // --- 2. NEW HANDLER FUNCTION ---
+  // This groups the logic: Update Data + Update UI
+  const handleAddToCart = (product) => {
+    // A. Add to Cart (Data)
+    dispatch(addItem(product));
+    
+    // B. Trigger Notification (UI)
+    dispatch(showToast({
+      // We truncate the title so the toast doesn't get too wide
+      message: `${product.title.substring(0, 15)}... ADDED!`,
+      type: 'success'
+    }));
+  };
 
   if (isLoading) return (
     <div className="flex justify-center items-center min-h-[50vh]">
@@ -28,10 +42,8 @@ const ProductList = () => {
     </div>
   );
 
-  // 3. Extract Categories (Get unique values from products)
   const categories = ["All", ...new Set(products.map(p => p.category))];
 
-  // 4. Filter Logic
   const filteredProducts = products.filter(product => {
     const matchesSearch = product.title.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesCategory = selectedCategory === "All" || product.category === selectedCategory;
@@ -48,8 +60,6 @@ const ProductList = () => {
         
         {/* --- SEARCH AND FILTER CONTROLS --- */}
         <div className="max-w-4xl mx-auto mt-8 space-y-6">
-          
-          {/* Search Bar */}
           <input 
             type="text" 
             placeholder="SEARCH FOR STUFF..." 
@@ -58,7 +68,6 @@ const ProductList = () => {
             className="w-full md:w-2/3 p-4 border-4 border-black font-bold text-xl neo-shadow focus:outline-none focus:bg-yellow-100 placeholder:text-gray-400 uppercase"
           />
 
-          {/* Category Buttons */}
           <div className="flex flex-wrap justify-center gap-4">
             {categories.map(cat => (
               <button
@@ -78,7 +87,7 @@ const ProductList = () => {
         </div>
       </div>
       
-      {/* --- THE GRID (Using filteredProducts instead of products) --- */}
+      {/* --- THE GRID --- */}
       <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8">
         
         {filteredProducts.length === 0 && (
@@ -116,8 +125,9 @@ const ProductList = () => {
               </div>
             </div>
 
+            {/* --- 3. UPDATED BUTTON --- */}
             <button 
-              onClick={() => dispatch(addItem(product))}
+              onClick={() => handleAddToCart(product)} // Changed from inline dispatch
               className="w-full bg-black text-white font-bold py-3 uppercase tracking-wider border-2 border-transparent hover:bg-yellow-300 hover:text-black hover:border-black hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:translate-y-1 active:shadow-none transition-all"
             >
               Grab It
