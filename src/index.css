@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  /* A soft blue-ish gray background to make the cards pop */
+  background-color: #e0f2fe; /* Tailwind bg-sky-100 */
+  color: #000;
+  font-family: 'Courier New', Courier, monospace; /* Monospace for that 'raw' feel, or stick to sans */
+}
+
+/* Custom Neo-Brutalist Shadow Utility */
+.neo-shadow {
+  box-shadow: 5px 5px 0px 0px #000000;
+}
+
+.neo-shadow-hover:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0px 0px #000000;
+}
+
+.neo-shadow-active:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px 0px #000000;
+}
