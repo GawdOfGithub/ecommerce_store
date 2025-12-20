@@ -2,29 +2,62 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { addItem } from '../features/cart/cartSlice';
-import { useGetAllProductsQuery } from '../features/api/productsApi';
+import { 
+  useGetAllProductsQuery, 
+  useGetCategoriesQuery, 
+  useGetProductsByCategoryQuery 
+} from '../features/api/productsApi'; // Updated import path
 import { showToast } from '../features/ui/uiSlice';
 
 const ProductList = () => {
   const dispatch = useDispatch();
-  const { data: products, isLoading, error } = useGetAllProductsQuery();
-  
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
 
-  // --- 2. NEW HANDLER FUNCTION ---
-  // This groups the logic: Update Data + Update UI
+  // --- 1. DATA FETCHING ---
+
+  // A. Fetch Categories directly from API 
+  const { 
+    data: categoriesData = [], 
+    isLoading: loadingCats 
+  } = useGetCategoriesQuery();
+
+  // B. Conditional Product Fetching
+  // If "All" is selected, fetch everything [cite: 44]
+  const { 
+    data: allProducts, 
+    isLoading: loadingAll, 
+    error: errorAll 
+  } = useGetAllProductsQuery(undefined, {
+    skip: selectedCategory !== 'All' // Skip this if a specific category is chosen
+  });
+
+  // If a specific category is selected, fetch only those 
+  const { 
+    data: catProducts, 
+    isLoading: loadingCat, 
+    error: errorCat 
+  } = useGetProductsByCategoryQuery(selectedCategory, {
+    skip: selectedCategory === 'All' // Skip this if "All" is chosen
+  });
+
+  // C. Unified State
+  // Determine which data set to use based on the selection
+  const rawProducts = selectedCategory === 'All' ? allProducts : catProducts;
+  const isLoading = loadingCats || (selectedCategory === 'All' ? loadingAll : loadingCat);
+  const error = errorAll || errorCat;
+
+  // --- 2. HANDLERS ---
+  
   const handleAddToCart = (product) => {
-    // A. Add to Cart (Data)
     dispatch(addItem(product));
-    
-    // B. Trigger Notification (UI)
     dispatch(showToast({
-      // We truncate the title so the toast doesn't get too wide
       message: `${product.title.substring(0, 15)}... ADDED!`,
       type: 'success'
     }));
   };
+
+  // --- 3. UI RENDERING ---
 
   if (isLoading) return (
     <div className="flex justify-center items-center min-h-[50vh]">
@@ -42,13 +75,13 @@ const ProductList = () => {
     </div>
   );
 
-  const categories = ["All", ...new Set(products.map(p => p.category))];
+  // Combine "All" with the API category list
+  const categories = ["All", ...categoriesData];
 
-  const filteredProducts = products.filter(product => {
-    const matchesSearch = product.title.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCategory = selectedCategory === "All" || product.category === selectedCategory;
-    return matchesSearch && matchesCategory;
-  });
+  // Client-side text filtering is still needed for the search bar
+  const filteredProducts = rawProducts?.filter(product => {
+    return product.title.toLowerCase().includes(searchTerm.toLowerCase());
+  }) || [];
 
   return (
     <div className="min-h-screen pb-20 px-8">
@@ -72,7 +105,10 @@ const ProductList = () => {
             {categories.map(cat => (
               <button
                 key={cat}
-                onClick={() => setSelectedCategory(cat)}
+                onClick={() => {
+                  setSelectedCategory(cat);
+                  setSearchTerm(""); // Optional: Clear search when switching categories
+                }}
                 className={`
                   px-4 py-2 font-bold border-2 border-black uppercase transition-all
                   ${selectedCategory === cat 
@@ -97,11 +133,13 @@ const ProductList = () => {
         )}
 
         {filteredProducts.map((product) => (
+          
           <div 
-            key={product.id} 
+        
+            key={product._id} 
             className="bg-white border-4 border-black p-4 flex flex-col justify-between neo-shadow-hover transition-all duration-200 group relative"
           >
-            <Link to={`/product/${product.id}`} className="block">
+            <Link to={`/product/${product._id}`} className="block">
               <div className="bg-white border-b-4 border-black h-56 mb-4 flex items-center justify-center p-6 relative overflow-hidden">
                  <img 
                    src={product.image} 
@@ -115,7 +153,7 @@ const ProductList = () => {
             </Link>
 
             <div className="mb-4">
-              <Link to={`/product/${product.id}`} className="hover:text-blue-600 hover:underline decoration-4 underline-offset-4 decoration-yellow-300">
+              <Link to={`/product/${product._id}`} className="hover:text-blue-600 hover:underline decoration-4 underline-offset-4 decoration-yellow-300">
                 <h3 className="font-black text-lg leading-tight mb-2 line-clamp-2 uppercase" title={product.title}>
                   {product.title}
                 </h3>
@@ -125,9 +163,8 @@ const ProductList = () => {
               </div>
             </div>
 
-            {/* --- 3. UPDATED BUTTON --- */}
             <button 
-              onClick={() => handleAddToCart(product)} // Changed from inline dispatch
+              onClick={() => handleAddToCart(product)} 
               className="w-full bg-black text-white font-bold py-3 uppercase tracking-wider border-2 border-transparent hover:bg-yellow-300 hover:text-black hover:border-black hover:shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:translate-y-1 active:shadow-none transition-all"
             >
               Grab It
